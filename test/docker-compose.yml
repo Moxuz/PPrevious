@@ -1,0 +1,23 @@
+version: '3.8'
+
+services:
+  client:
+    build: .
+    ports:
+      - "4000:3000"
+    environment:
+      - REACT_APP_API_URL=http://kong:8000
+      - REACT_APP_CLIENT_ID=ca2f95542d8ef92eebd99e643498ffa1
+      - REACT_APP_CLIENT_SECRET=your-client-secret
+      - REACT_APP_REDIRECT_URI=http://localhost:4000/callback
+      - REACT_APP_AUTH_ENDPOINTS={"LOGIN":"/api/auth/login","REGISTER":"/api/auth/register","PROFILE":"/api/auth/profile","AUTHORIZE":"/oauth/authorize","TOKEN":"/oauth/token"}
+    networks:
+      - microservices-network
+
+networks:
+  microservices-network:
+    external: true
+
+
+
+      

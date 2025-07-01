@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f9;
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .header {
+            background: #ffffff;
+            border-radius: 10px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .user-info {
+            background: #ffffff;
+            border-radius: 10px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .user-info h2 {
+            color: #333;
+            margin-top: 0;
+        }
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        .info-item {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+        }
+        .info-item label {
+            display: block;
+            font-weight: bold;
+            color: #666;
+            margin-bottom: 5px;
+        }
+        .info-item span {
+            color: #333;
+            font-size: 1.1em;
+        }
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.3s;
+        }
+        .btn-logout {
+            background-color: #dc3545;
+            color: white;
+        }
+        .btn-logout:hover {
+            background-color: #c82333;
+        }
+        .btn-register {
+            background-color: #28a745;
+            color: white;
+            margin-right: 10px;
+        }
+        .btn-register:hover {
+            background-color: #218838;
+        }
+        .header-buttons {
+            display: flex;
+            gap: 10px;
+        }
+        #error-message {
+            color: #dc3545;
+            margin-bottom: 15px;
+            display: none;
+        }
+        .loading {
+            text-align: center;
+            padding: 20px;
+            font-size: 1.2em;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Dashboard</h1>
+            <div class="header-buttons">
+                <button id="register-client-btn" class="btn btn-register">Register Client</button>
+                <button id="logout-btn" class="btn btn-logout">Logout</button>
+            </div>
+        </div>
+
+        <div id="error-message"></div>
+
+        <div class="user-info">
+            <h2>User Information</h2>
+            <div class="info-grid">
+                <div class="info-item">
+                    <label>Username</label>
+                    <span id="username">Loading...</span>
+                </div>
+                <div class="info-item">
+                    <label>Email</label>
+                    <span id="email">Loading...</span>
+                </div>
+                <div class="info-item">
+                    <label>Role</label>
+                    <span id="role">Loading...</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_CONFIG = {
+            baseUrl: '/api',
+            auth: {
+                validate: '/auth/validate'
+            }
+        };
+
+        // Auth utilities
+        const getAuthToken = () => {
+            const token = localStorage.getItem('authToken');
+            console.log('Retrieved token:', token ? 'Present' : 'Missing');
+            return token;
+        };
+
+        const clearAuth = () => {
+            console.log('Clearing auth data');
+            localStorage.removeItem('authToken');
+            localStorage.removeItem('userProfile');
+            window.location.href = '/index.html';
+        };
+
+        // API calls with authentication
+        const authenticatedFetch = async (url, options = {}) => {
+            const token = getAuthToken();
+            if (!token) {
+                console.log('No token found, redirecting to login');
+                clearAuth();
+                return;
+            }
+
+            console.log('Making authenticated request to:', `${API_CONFIG.baseUrl}${url}`);
+            const response = await fetch(`${API_CONFIG.baseUrl}${url}`, {
+                ...options,
+                headers: {
+                    ...options.headers,
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                }
+            });
+
+            console.log('Response status:', response.status);
+            if (response.status === 401) {
+                console.log('Unauthorized response, clearing auth');
+                clearAuth();
+                return;
+            }
+
+            return response;
+        };
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            console.log('Dashboard loaded');
+            const errorMessage = document.getElementById('error-message');
+            const usernameElement = document.getElementById('username');
+            const emailElement = document.getElementById('email');
+            const roleElement = document.getElementById('role');
+
+            // Check authentication
+            const token = getAuthToken();
+            if (!token) {
+                console.log('No token found on page load');
+                clearAuth();
+                return;
+            }
+
+            try {
+                console.log('Validating token...');
+                // Validate token and get user info
+                const response = await authenticatedFetch(API_CONFIG.auth.validate);
+                if (!response) {
+                    console.log('No response from validate endpoint');
+                    return;
+                }
+
+                const data = await response.json();
+                console.log('Received data:', data);
+
+                if (data.valid && data.user) {
+                    console.log('Setting user data:', data.user);
+                    usernameElement.textContent = data.user.username;
+                    emailElement.textContent = data.user.email;
+                    roleElement.textContent = data.user.role;
+                } else {
+                    console.log('Invalid user data received');
+                    throw new Error('Invalid user data');
+                }
+            } catch (error) {
+                console.error('Error loading user data:', error);
+                errorMessage.textContent = `Error loading user data: ${error.message}`;
+                errorMessage.style.display = 'block';
+            }
+
+            // Setup client registration button
+            document.getElementById('register-client-btn').addEventListener('click', () => {
+                console.log('Client registration button clicked');
+                window.location.href = '/client-registration.html';
+            });
+
+            // Setup logout
+            document.getElementById('logout-btn').addEventListener('click', () => {
+                console.log('Logout button clicked');
+                clearAuth();
+            });
+        });
+    </script>
+</body>
+</html> 

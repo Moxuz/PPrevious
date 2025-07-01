@@ -1,0 +1,150 @@
+_format_version: "3.0"
+_transform: true
+
+services:
+  - name: test-service
+    url: http://httpbin.org
+    routes:
+      - name: test-route
+        paths:
+          - /test
+        plugins:
+          - name: http-log
+            config:
+              http_endpoint: http://logger:3000/logs
+              method: POST
+              content_type: application/json
+              timeout: 10000
+              keepalive: 60000
+              retry_count: 3
+              queue_size: 1000
+              flush_timeout: 2
+              custom_fields_by_lua:
+                method: kong.request.get_method()
+                path: kong.request.get_path()
+                status: kong.response.get_status()
+                timestamp: os.time()
+
+  - name: auth-service
+    url: http://auth-service:5001
+    routes:
+      - name: auth-route
+        paths:
+          - /api/auth
+          - /auth
+          - /auth/google
+          - /auth/google/callback
+     
+        
+
+        plugins:
+          - name: http-log
+            config:
+              http_endpoint: http://logger:3000/logs
+              method: POST
+              content_type: application/json
+              timeout: 10000
+              keepalive: 60000
+              retry_count: 3
+              queue_size: 1000
+              flush_timeout: 2
+              custom_fields_by_lua:
+                method: kong.request.get_method()
+                path: kong.request.get_path()
+                status: kong.response.get_status()
+                timestamp: os.time()
+
+  - name: user-service
+    url: http://user-service:5002
+    routes:
+      - name: user-route
+        paths:
+          - /api/users
+          - /users
+        plugins:
+          - name: http-log
+            config:
+              http_endpoint: http://logger:3000/logs
+              method: POST
+              content_type: application/json
+              timeout: 10000
+              keepalive: 60000
+              retry_count: 3
+              queue_size: 1000
+              flush_timeout: 2
+              custom_fields_by_lua:
+                method: kong.request.get_method()
+                path: kong.request.get_path()
+                status: kong.response.get_status()
+                timestamp: os.time()
+
+  - name: dashboard-service
+    url: http://dashboard-service:5003
+    routes:
+      - name: dashboard-route
+        paths:
+          - /api/dashboard
+          - /dashboard
+        plugins:
+          - name: http-log
+            config:
+              http_endpoint: http://logger:3000/logs
+              method: POST
+              content_type: application/json
+              timeout: 10000
+              keepalive: 60000
+              retry_count: 3
+              queue_size: 1000
+              flush_timeout: 2
+              custom_fields_by_lua:
+                method: kong.request.get_method()
+                path: kong.request.get_path()
+                status: kong.response.get_status()
+                timestamp: os.time()
+
+  - name: client-service
+    url: http://client-service:5004
+    routes:
+      - name: client-route
+        paths:
+          - /oauth
+          - /api/clients
+          - /clients
+          - /oauth/token
+          - /oauth/authorize
+          - /api/oauth/token
+          - /api/oauth/authorize
+          - /api/oauth
+        plugins:
+          - name: http-log
+            config:
+              http_endpoint: http://logger:3000/logs
+              method: POST
+              content_type: application/json
+              timeout: 10000
+              keepalive: 60000
+              retry_count: 3
+              queue_size: 1000
+              flush_timeout: 2
+              custom_fields_by_lua:
+                method: kong.request.get_method()
+                path: kong.request.get_path()
+                status: kong.response.get_status()
+                timestamp: os.time()
+
+plugins:
+  - name: http-log
+    config:
+      http_endpoint: http://logger:3000/logs
+      method: POST
+      content_type: application/json
+      timeout: 10000
+      keepalive: 60000
+      retry_count: 3
+      queue_size: 1000
+      flush_timeout: 2
+      custom_fields_by_lua:
+        method: kong.request.get_method()
+        path: kong.request.get_path()
+        status: kong.response.get_status()
+        timestamp: os.time()

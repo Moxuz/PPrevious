@@ -1,0 +1,14 @@
+{
+  "name": "kong-logger",
+  "version": "1.0.0",
+  "description": "HTTP logger that forwards logs to Kafka",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "winston": "^3.8.2",
+    "winston-loki": "^6.0.6",
+    "kafkajs": "^2.2.4"
+  }
+} 

@@ -1,0 +1,380 @@
+version: '3.8'
+
+services:
+  ### NGINX Static File Server ###
+  nginx:
+    image: nginx:latest
+    container_name: nginx_static
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/html:/usr/share/nginx/html
+      - ./nginx/js:/usr/share/nginx/js
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+    networks:
+      - microservices-network
+    depends_on:
+      kong:
+        condition: service_healthy
+    restart: unless-stopped
+
+  ### Kong Database ###
+ # kong-database:
+  #  image: postgres:13
+  #  container_name: kong_database
+  #  restart: unless-stopped
+  #  environment:
+  #    POSTGRES_USER: kong
+  #    POSTGRES_DB: kong
+  #    POSTGRES_PASSWORD: kongpassword
+  #  networks:
+  #    - microservices-network
+  #  healthcheck:
+  #    test: ["CMD-SHELL", "pg_isready -U kong"]
+  #    interval: 10s
+  #    timeout: 5s
+  #    retries: 5
+  #    start_period: 10s 
+
+  ### Kong Migrations ###
+  # kong-migrations:
+  #   image: kong:latest
+  #   command: kong migrations bootstrap
+  #   depends_on:
+  #     kong-database:
+  #       condition: service_healthy
+  #   environment:
+  #    KONG_DATABASE: postgres
+  #    KONG_PG_HOST: kong-database
+  #    KONG_PG_USER: kong
+  #    KONG_PG_PASSWORD: kongpassword
+  #    KONG_PG_DATABASE: kong
+  #  networks:
+  #    - microservices-network
+  #  restart: on-failure   ###
+
+  ### Zookeeper ###
+  zookeeper:
+    image: wurstmeister/zookeeper:latest
+    container_name: zookeeper
+    ports:
+      - "2181:2181"
+    networks:
+      - microservices-network
+    restart: unless-stopped
+
+  ### Kafka ###
+  kafka:
+    image: wurstmeister/kafka:latest
+    container_name: kafka
+    depends_on:
+      - zookeeper
+    environment:
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENERS: PLAINTEXT://:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CREATE_TOPICS: "kong-logs:1:1"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    ports:
+      - "9092:9092"
+    networks:
+      - microservices-network
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped
+
+  ### Kong API Gateway ###
+  kong:
+    image: kong:latest
+    container_name: kong
+    restart: unless-stopped
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /usr/local/kong/declarative/kong.yml
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_ADMIN_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_ERROR_LOG: /dev/stderr
+      KONG_ADMIN: "true"
+      KONG_ADMIN_LISTEN: "0.0.0.0:8001"
+      KONG_PROXY_LISTEN: "0.0.0.0:8000"
+      KONG_LOG_LEVEL: debug
+    volumes:
+      - ./kong/kong.yml:/usr/local/kong/declarative/kong.yml
+    networks:
+      - microservices-network
+    depends_on:
+      - kafka
+      - logger
+    healthcheck:
+      test: ["CMD", "kong", "health"]
+      interval: 30s
+      timeout: 30s
+      retries: 5
+      start_period: 60s
+    ports:
+      - "8000:8000"   # Public API port
+      - "8001:8001"   # Admin API port
+
+  ### Auth Service ###
+  auth-service:
+    build: ./services/auth-service
+    container_name: auth_service
+    ports:
+      - "5001:5001"
+    environment:
+      MONGO_URI: "mongodb://root:rootpassword@auth-mongodb:27017/authdb?authSource=admin"
+      JWT_SECRET: "super-secret-jwt-key"
+      GOOGLE_CLIENT_ID: "1043865445999-20vtdgisplf5c863q3mcoc7r4vp3mr47.apps.googleusercontent.com"
+      GOOGLE_CLIENT_SECRET: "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"
+      NODE_ENV: production
+    networks:
+      - microservices-network
+    depends_on:
+      - auth-mongodb
+
+  auth-mongodb:
+    image: mongo:latest
+    container_name: auth_mongodb
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: rootpassword
+    ports:
+      - "27017:27017"
+    volumes:
+      - auth-data:/data/db
+    networks:
+      - microservices-network
+
+  ### User Service ###
+  user-service:
+    build: ./services/user-service
+    container_name: user_service
+    ports:
+      - "5002:5002"
+    environment:
+      MONGO_URI: "mongodb://user-mongodb:27017/userdb"
+      MONGO_USER: root
+      MONGO_PASSWORD: rootpassword
+      NODE_ENV: production
+    networks:
+      - microservices-network
+    depends_on:
+      - user-mongodb
+
+  user-mongodb:
+    image: mongo:latest
+    container_name: user_mongodb
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: rootpassword
+    ports:
+      - "27018:27017"
+    volumes:
+      - user-data:/data/db
+    networks:
+      - microservices-network
+
+  ### Dashboard Service ###
+  dashboard-service:
+    build: ./services/dashboard-service
+    container_name: dashboard_service
+    ports:
+      - "5003:5003"
+    environment:
+      MONGO_URI: "mongodb://dashboard-mongodb:27017/dashboarddb"
+      MONGO_USER: root
+      MONGO_PASSWORD: rootpassword
+      NODE_ENV: production
+    networks:
+      - microservices-network
+    depends_on:
+      - dashboard-mongodb
+
+  dashboard-mongodb:
+    image: mongo:latest
+    container_name: dashboard_mongodb
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: rootpassword
+    ports:
+      - "27019:27017"
+    volumes:
+      - dashboard-data:/data/db
+    networks:
+      - microservices-network
+
+  ### Client Service ###
+  client-service:
+    build: ./services/client-service
+    container_name: client_service
+    ports:
+      - "5004:5004"
+    
+    environment:
+      MONGO_URI: mongodb://root:rootpassword@client-mongodb:27017/clientdb?authSource=admin&directConnection=true
+      MONGO_USER: root
+      MONGO_PASSWORD: rootpassword
+      NODE_ENV: production
+      JWT_SECRET: "super-secret-jwt-key"
+    networks:
+      - microservices-network
+    depends_on:
+      client-mongodb:
+        condition: service_healthy
+
+  client-mongodb:
+    image: mongo:latest
+    container_name: client_mongodb
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: rootpassword
+      MONGO_INITDB_DATABASE: clientdb
+    ports:
+      - "27020:27017"
+    volumes:
+      - client-data:/data/db
+    networks:
+      - microservices-network
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh admin -u root -p rootpassword --authenticationDatabase admin || exit 1
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Mongo Express for Auth MongoDB
+  auth-mongo-express:
+    image: mongo-express:latest
+    container_name: auth_mongo_express
+    ports:
+      - "8081:8081"
+    environment:
+      ME_CONFIG_MONGODB_ADMINUSERNAME: root
+      ME_CONFIG_MONGODB_ADMINPASSWORD: rootpassword
+      ME_CONFIG_MONGODB_URL: mongodb://root:rootpassword@auth-mongodb:27017/
+      ME_CONFIG_BASICAUTH_USERNAME: admin
+      ME_CONFIG_BASICAUTH_PASSWORD: admin
+    networks:
+      - microservices-network
+    depends_on:
+      - auth-mongodb
+
+  # Mongo Express for User MongoDB
+  user-mongo-express:
+    image: mongo-express:latest
+    container_name: user_mongo_express
+    ports:
+      - "8082:8081"
+    environment:
+      ME_CONFIG_MONGODB_ADMINUSERNAME: root
+      ME_CONFIG_MONGODB_ADMINPASSWORD: rootpassword
+      ME_CONFIG_MONGODB_URL: mongodb://root:rootpassword@user-mongodb:27017/
+      ME_CONFIG_BASICAUTH_USERNAME: admin
+      ME_CONFIG_BASICAUTH_PASSWORD: admin
+    networks:
+      - microservices-network
+    depends_on:
+      - user-mongodb
+
+  # Mongo Express for Dashboard MongoDB
+  dashboard-mongo-express:
+    image: mongo-express:latest
+    container_name: dashboard_mongo_express
+    ports:
+      - "8083:8081"
+    environment:
+      ME_CONFIG_MONGODB_ADMINUSERNAME: root
+      ME_CONFIG_MONGODB_ADMINPASSWORD: rootpassword
+      ME_CONFIG_MONGODB_URL: mongodb://root:rootpassword@dashboard-mongodb:27017/
+      ME_CONFIG_BASICAUTH_USERNAME: admin
+      ME_CONFIG_BASICAUTH_PASSWORD: admin
+    networks:
+      - microservices-network
+    depends_on:
+      - dashboard-mongodb
+
+  # Mongo Express for Client MongoDB
+  client-mongo-express:
+    image: mongo-express:latest
+    container_name: client_mongo_express
+    ports:
+      - "8084:8081"
+    environment:
+      ME_CONFIG_MONGODB_ADMINUSERNAME: root
+      ME_CONFIG_MONGODB_ADMINPASSWORD: rootpassword
+      ME_CONFIG_MONGODB_URL: mongodb://root:rootpassword@client-mongodb:27017/
+      ME_CONFIG_BASICAUTH_USERNAME: admin
+      ME_CONFIG_BASICAUTH_PASSWORD: admin
+    networks:
+      - microservices-network
+    depends_on:
+      client-mongodb:
+        condition: service_healthy
+
+  ### Kafka Console Consumer ###
+  kafka-console:
+    image: wurstmeister/kafka:latest
+    container_name: kafka_console
+    command: >
+      bash -c "
+        sleep 30 &&
+        echo 'Waiting for Kafka to be ready...' &&
+        echo 'Starting Kafka console consumer...' &&
+        kafka-console-consumer.sh --bootstrap-server kafka:9092 --topic kong-logs --from-beginning
+      "
+    networks:
+      - microservices-network
+    depends_on:
+      - kafka
+    tty: true
+    restart: unless-stopped
+
+  ### Log Forwarder ###
+  logger:
+    build:
+      context: ./logger
+      dockerfile: Dockerfile
+    container_name: logger
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    networks:
+      - microservices-network
+    depends_on:
+      - kafka
+    environment:
+      - PORT=3000
+      - KAFKA_BROKER=kafka:9092
+      - KAFKA_TOPIC=kong-logs
+
+  ### Kafka UI ###
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: kafka_ui
+    depends_on:
+      - kafka
+    ports:
+      - "8085:8080"
+    networks:
+      - microservices-network
+    environment:
+      - KAFKA_CLUSTERS_0_NAME=local
+      - KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS=kafka:9092
+      - KAFKA_CLUSTERS_0_ZOOKEEPER=zookeeper:2181
+
+volumes:
+  auth-data:
+  user-data:
+  dashboard-data:
+  client-data:
+
+networks:
+  microservices-network:
+    driver: bridge
+    name: microservices-network
+    ipam:
+      driver: default
+      config:
+        - subnet: 172.28.0.0/16
