@@ -113,14 +113,16 @@
     </div>
 
     <script>
-        const API_CONFIG = {
-            baseUrl: '/api',
-            auth: {
-                login: '/auth/login',
-                google: '/auth/google',
-                googleCallback: '/auth/google/callback'
-            }
-        };
+   const API_CONFIG = {
+    baseUrl: '/api',
+    auth: {
+        login: '/auth/login',
+        register: '/auth/register',
+        validate: '/auth/validate',
+        google: '/auth/google',
+        googleCallback: '/auth/google/callback'
+    }
+};
 
         document.addEventListener('DOMContentLoaded', () => {
             const loginForm = document.getElementById('loginForm');

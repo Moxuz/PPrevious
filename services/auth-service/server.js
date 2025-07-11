@@ -17,12 +17,16 @@ app.use((req, res, next) => {
 // Middleware
 app.use(express.json());
 app.use(cors({
-    origin: ['http://localhost:7000', 'http://localhost', 'http://localhost:80', 'http://localhost:8000'],
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
-    credentials: true
+  origin: [
+      'http://localhost:7000', 
+      'http://localhost', 
+      'http://localhost:80', 
+      'http://localhost:8000'
+  ],
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+  credentials: true
 }));
-
 
 
 // MongoDB connection with error handling
@@ -87,7 +91,7 @@ const authenticateToken = (req, res, next) => {
 };
 
 // Token validation endpoint
-app.get('/validate', authenticateToken, (req, res) => {
+app.get('/auth/validate', authenticateToken, (req, res) => {
     console.log('Validate endpoint hit for user:', req.user.email);
     res.json({
         valid: true,
@@ -100,7 +104,7 @@ app.get('/validate', authenticateToken, (req, res) => {
 });
 
 // Routes
-app.post('/login', async (req, res) => {
+app.post('/auth/login', async (req, res) => {
     console.log('Login endpoint hit with body:', req.body);
     const { email, password } = req.body;
     try {
@@ -140,7 +144,7 @@ app.post('/login', async (req, res) => {
     }
 });
 
-app.post('/register', async (req, res) => {
+app.post('/auth/register', async (req, res) => {
     console.log('Register endpoint hit with body:', req.body);
     const { username, email, password } = req.body;
 
@@ -182,7 +186,7 @@ passport.use(
       {
         clientID: process.env.GOOGLE_CLIENT_ID,
         clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-        callbackURL: 'http://localhost:5001/auth/google/callback',
+        callbackURL: 'http://localhost/api/auth/google/callback',
         scope: ['profile', 'email'],
       },
       async (accessToken, refreshToken, profile, done) => {
@@ -246,18 +250,18 @@ passport.use(
           email: req.user.email,
           role: req.user.role
         },
-        process.env.JWT_SECRET || 'your-secret-key',
+        process.env.JWT_SECRET,
         { expiresIn: '1h' }
       );
   
       // Redirect to frontend with token
-      const redirectUri = req.query.redirectUri || 'http://localhost:5003';
-      const redirectUrl = `${redirectUri}?token=${token}`;
+      const redirectUrl = `http://localhost/dashboard.html?token=${token}`;
       res.redirect(redirectUrl);
+
     }
   );
   
-  app.get('/google-profile', authenticateToken, (req, res) => {
+  app.get('/auth/google-profile', authenticateToken, (req, res) => {
     const userProfile = {
       username: req.user.username,
       email: req.user.email,

@@ -31,10 +31,10 @@ services:
       - name: auth-route
         paths:
           - /api/auth
-          - /auth
-          - /auth/google
-          - /auth/google/callback
-     
+         # - /auth
+         # - /auth/google
+         # - /auth/google/callback
+        strip_path: true
         
 
         plugins:

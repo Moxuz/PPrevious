@@ -184,27 +184,30 @@ services:
     ports:
       - "5003:5003"
     environment:
-      MONGO_URI: "mongodb://dashboard-mongodb:27017/dashboarddb"
+      MONGO_URI: "mongodb://root:rootpassword@dashboard-mongodb:27017/dashboarddb?authSource=admin"
       MONGO_USER: root
       MONGO_PASSWORD: rootpassword
       NODE_ENV: production
+      JWT_SECRET: "super-secret-jwt-key"
     networks:
       - microservices-network
     depends_on:
       - dashboard-mongodb
-
+    
   dashboard-mongodb:
     image: mongo:latest
     container_name: dashboard_mongodb
     environment:
       MONGO_INITDB_ROOT_USERNAME: root
       MONGO_INITDB_ROOT_PASSWORD: rootpassword
+    
     ports:
       - "27019:27017"
     volumes:
       - dashboard-data:/data/db
     networks:
       - microservices-network
+  
 
   ### Client Service ###
   client-service:

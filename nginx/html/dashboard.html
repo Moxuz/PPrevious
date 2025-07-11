@@ -131,12 +131,33 @@
     </div>
 
     <script>
-        const API_CONFIG = {
-            baseUrl: '/api',
-            auth: {
-                validate: '/auth/validate'
-            }
-        };
+      //  const API_CONFIG = {
+        //    baseUrl: '/api',
+          //  auth: {
+            //    validate: '/auth/validate'
+           // }
+       // };
+       const API_CONFIG = {
+        baseUrl: '/api',
+        auth: {
+            validate: '/auth/validate'
+        }
+    };
+        
+        (function () {
+        const params = new URLSearchParams(window.location.search);
+        const token = params.get('token');
+
+        if (token) {
+            console.log('Token found in query:', token);
+            localStorage.setItem('authToken', token);
+
+            // Optional: Clean the URL after storing token
+            const cleanUrl = window.location.origin + window.location.pathname;
+            window.history.replaceState({}, document.title, cleanUrl);
+        }
+        })();
+
 
         // Auth utilities
         const getAuthToken = () => {
@@ -180,6 +201,8 @@
 
             return response;
         };
+
+        
 
         document.addEventListener('DOMContentLoaded', async () => {
             console.log('Dashboard loaded');

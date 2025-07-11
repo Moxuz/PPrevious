@@ -32,19 +32,29 @@ const Dashboard = mongoose.model('Dashboard', dashboardSchema);
 
 // Auth Middleware
 const authenticateJWT = (req, res, next) => {
-    const token = req.headers.authorization?.split(' ')[1];
+    let token = req.headers.authorization?.split(' ')[1];
+
+    if (!token && req.query.token) {
+        token = req.query.token;
+        console.log('[DEBUG] Token from query:', token);
+    } else {
+        console.log('[DEBUG] Token from header:', token);
+    }
+
     if (!token) {
         return res.status(401).json({ message: 'No token provided' });
     }
 
     jwt.verify(token, process.env.JWT_SECRET, (err, decoded) => {
         if (err) {
+            console.log('[DEBUG] JWT verification failed:', err.message);
             return res.status(401).json({ message: 'Invalid token' });
         }
         req.user = decoded;
         next();
     });
 };
+
 
 // Routes
 app.get('/dashboard/data', authenticateJWT, async (req, res) => {
@@ -76,6 +86,8 @@ app.put('/dashboard/settings', authenticateJWT, async (req, res) => {
         res.status(500).json({ message: 'Server error', error: err.message });
     }
 });
+
+
 
 const PORT = process.env.PORT || 5003;
 app.listen(PORT, () => console.log(`Dashboard Service running on port ${PORT}`)); 
