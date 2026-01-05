@@ -671,6 +671,10 @@ app.get('/auth/userinfo', authenticateJWT, async (req, res) => {
     email: user.email,
     role: user.role
   });
+} catch (err) {
+    console.error('Error fetching user info:', err);
+    res.status(500).json({ error: "Internal server error" });
+  }
 });
 
 
